@@ -93,6 +93,49 @@ jobs:
           t = open(ruta, encoding="utf-8").read()
           t = t.replace("2, 8);", "2, 60);").replace("2, 10);", "2, 60);")
           open(ruta, "w", encoding="utf-8").write(t)
+      - name: Agregar efectos de sonido
+        shell: python
+        run: |
+          import array, glob, json, subprocess, wave
+          HZ = 44100
+
+          def efecto(nombre, volumen, maximo):
+              rutas = [r for r in glob.glob(f"**/{nombre}", recursive=True) if not r.startswith("trivia/")]
+              if not rutas:
+                  raise SystemExit(f"No encontré {nombre} en el repositorio")
+              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", rutas[0],
+                  "-af", "silenceremove=start_periods=1:start_threshold=-45dB", "-t", str(maximo),
+                  "-ac", "1", "-ar", str(HZ), "-c:a", "pcm_s16le", "/tmp/e.wav"], check=True)
+              with wave.open("/tmp/e.wav") as w:
+                  a = array.array("h", w.readframes(w.getnframes()))
+              k = volumen * 32767 / max(1, max(map(abs, a), default=1))
+              return [v * k for v in a]
+
+          tick = efecto("tick.mp3", 0.5, 0.9)
+          acierto = efecto("correct.mp3", 0.4, 2)
+          woosh = efecto("woosh.mp3", 0.45, 1.2)
+
+          with wave.open("trivia/public/voz_final.wav") as w:
+              pista = array.array("h", w.readframes(w.getnframes()))
+
+          def mezclar(sonido, segundo):
+              inicio = int(segundo * HZ)
+              for i, v in enumerate(sonido[:max(0, len(pista) - inicio)]):
+                  pista[inicio + i] = max(-32768, min(32767, int(pista[inicio + i] + v)))
+
+          d = json.load(open("trivia/data/auto.json", encoding="utf-8"))
+          for i, p in enumerate(d["preguntas"]):
+              inicio, fin = d["audio"]["segmentos_seg"][f"p{i + 1}"]
+              revelar = fin - p["revelar_seg"]
+              mezclar(woosh, inicio)
+              for s in range(p["timer_seg"]):
+                  mezclar(tick, revelar - p["timer_seg"] + s)
+              mezclar(acierto, revelar)
+
+          with wave.open("trivia/public/voz_final.wav", "wb") as w:
+              w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
+              w.writeframes(pista.tobytes())
+          print("Efectos agregados")
       - name: Generar video
         run: |
           cd trivia
