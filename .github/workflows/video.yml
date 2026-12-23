@@ -1,0 +1,27 @@
+name: Generar video
+on: workflow_dispatch
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          unzip -q trivia-video.zip
+          [ -f trivia_003.mp3 ] && cp trivia_003.mp3 trivia/public/assets/voz/
+          for f in tick.mp3 correct.mp3; do
+            [ -f $f ] && cp $f trivia/public/assets/sfx/
+          done
+          cd trivia
+          npm install
+          node scripts/preparar.mjs trivia_003.json
+          npx remotion render src/index.ts Trivia out/video.mp4 --props=./data/_render.json
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -i out/video.mp4 -filter_complex "[0:v]setpts=PTS/1.2,fps=30[v];[0:a]atempo=1.2[a]" -map "[v]" -map "[a]" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac out/final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-trivia
+          path: trivia/out/final.mp4
