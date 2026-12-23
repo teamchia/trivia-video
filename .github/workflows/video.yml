@@ -1,5 +1,10 @@
 name: Generar video
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      cortes:
+        description: "Opcional: segundo (ya acelerado) donde empieza cada respuesta. Ej: 3.2,3.5,3"
+        required: false
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -10,18 +15,91 @@ jobs:
         with:
           node-version: 22
       - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           unzip -q trivia-video.zip
-          [ -f trivia_003.mp3 ] && cp trivia_003.mp3 trivia/public/assets/voz/
-          for f in tick.mp3 correct.mp3; do
-            [ -f $f ] && cp $f trivia/public/assets/sfx/
-          done
+      - name: Preparar audios a 1.2 y calcular tiempos
+        shell: python
+        env:
+          CORTES: ${{ inputs.cortes }}
+        run: |
+          import array, json, math, os, subprocess, wave
+          HZ, FPS = 44100, 30
+          recorte = "silenceremove=start_periods=1:start_threshold=-45dB"
+
+          def cargar(parte):
+              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"public/voz/trivia_003_{parte}.mp3",
+                  "-af", f"atempo=1.2,{recorte},areverse,{recorte},areverse",
+                  "-ac", "1", "-ar", str(HZ), "-c:a", "pcm_s16le", "/tmp/a.wav"], check=True)
+              with wave.open("/tmp/a.wav") as w:
+                  return array.array("h", w.readframes(w.getnframes()))
+
+          def pausa_mas_larga(a):
+              paso, mejor, ini = HZ // 50, (0, 0), None
+              for i in range(0, len(a), paso):
+                  if max(map(abs, a[i:i + paso])) < 600:
+                      ini = i if ini is None else ini
+                  else:
+                      if ini and i - ini > mejor[1] - mejor[0]:
+                          mejor = (ini, i)
+                      ini = None
+              return mejor
+
+          def silencio(n):
+              return array.array("h", [0]) * max(0, n)
+
+          d = json.load(open("trivia/data/trivia_003.json", encoding="utf-8"))
+          cortes = [float(x) for x in os.environ.get("CORTES", "").split(",") if x.strip()]
+          muestras_cuadro = HZ // FPS
+          pista, limites, cuadro = array.array("h"), [], 0
+
+          def agregar(audio):
+              global cuadro
+              n = math.ceil(len(audio) / muestras_cuadro)
+              pista.extend(audio + silencio(n * muestras_cuadro - len(audio)))
+              limites.append([cuadro / FPS, (cuadro + n) / FPS])
+              cuadro += n
+
+          intro = cargar("intro")
+          agregar(intro + silencio(max(int(HZ * 0.3), 2 * HZ - len(intro))))
+          d["portada"]["duracion_seg"] = limites[0][1]
+
+          for i, p in enumerate(d["preguntas"]):
+              a = cargar(f"p{i + 1}")
+              if cortes:
+                  fin_preg = resp = int(cortes[i] * HZ)
+              else:
+                  fin_preg, resp = pausa_mas_larga(a)
+                  if resp - fin_preg < HZ * 0.3:
+                      raise SystemExit(f"p{i + 1}: no hay una pausa antes de la respuesta. Usa la casilla 'cortes'.")
+              print(f"p{i + 1}: la respuesta empieza en el segundo {resp / HZ:.2f} del audio acelerado")
+              despues = a[resp:] + silencio(int(HZ * 0.4))
+              despues += silencio(2 * HZ - len(despues))
+              p["revelar_seg"] = math.ceil(len(despues) / muestras_cuadro) / FPS
+              despues += silencio(int(p["revelar_seg"] * HZ) - len(despues))
+              antes = a[:fin_preg]
+              antes = antes[:len(antes) // muestras_cuadro * muestras_cuadro]
+              agregar(antes + silencio(p["timer_seg"] * HZ) + despues)
+
+          d["audio"]["segmentos_seg"] = dict(zip(["portada", "p1", "p2", "p3"], limites))
+          d["audio"]["locucion_archivo"] = "voz_final.wav"
+          with wave.open("trivia/public/voz_final.wav", "wb") as w:
+              w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
+              w.writeframes(pista.tobytes())
+          json.dump(d, open("trivia/data/auto.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print(f"Duración total: {cuadro / FPS:.1f} s")
+
+          # La plantilla limitaba la portada a 8 s y la revelación a 10 s.
+          ruta = "trivia/src/utils/validarTrivia.ts"
+          t = open(ruta, encoding="utf-8").read()
+          t = t.replace("2, 8);", "2, 60);").replace("2, 10);", "2, 60);")
+          open(ruta, "w", encoding="utf-8").write(t)
+      - name: Generar video
+        run: |
           cd trivia
           npm install
-          node scripts/preparar.mjs trivia_003.json
+          node scripts/preparar.mjs auto.json
           npx remotion render src/index.ts Trivia out/video.mp4 --props=./data/_render.json
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
-          ffmpeg -i out/video.mp4 -filter_complex "[0:v]setpts=PTS/1.2,fps=30[v];[0:a]atempo=1.2[a]" -map "[v]" -map "[a]" -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac out/final.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: video-trivia
-          path: trivia/out/final.mp4
+          path: trivia/out/video.mp4
