@@ -1,0 +1,11 @@
+{
+  "video_id": "trivia_004",
+  "idioma": "es",
+  "portada": { "titulo": "¡Solo el 1% acierta las 3!", "subtitulo": "Reto de cultura general", "duracion_seg": 4 },
+  "preguntas": [
+    { "numero": 1, "pregunta": "¿Qué planeta es conocido como el planeta rojo?", "opciones": { "A": "Venus", "B": "Marte", "C": "Júpiter", "D": "Mercurio" }, "correcta": "B", "dato_curioso": "Allí está el Monte Olimpo, el volcán más alto del sistema solar.", "timer_seg": 3 },
+    { "numero": 2, "pregunta": "¿Cuál es el hueso más largo del cuerpo humano?", "opciones": { "A": "Tibia", "B": "Húmero", "C": "Fémur", "D": "Peroné" }, "correcta": "C", "dato_curioso": "Mide aproximadamente una cuarta parte de tu estatura.", "timer_seg": 3 },
+    { "numero": 3, "pregunta": "¿Cuál es el país más grande del mundo?", "opciones": { "A": "Rusia", "B": "Canadá", "C": "China", "D": "Brasil" }, "correcta": "A", "dato_curioso": "Su territorio se extiende por once husos horarios.", "timer_seg": 3 }
+  ],
+  "audio": { "locucion_archivo": "auto" }
+}
