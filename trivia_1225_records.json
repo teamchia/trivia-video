@@ -1,0 +1,53 @@
+{
+ "video_id": "trivia_1225_records",
+ "idioma": "es",
+ "portada": {
+  "titulo": "¿Puedes acertar los 3 récords?",
+  "subtitulo": "Cultura general",
+  "duracion_seg": 4
+ },
+ "preguntas": [
+  {
+   "numero": 1,
+   "pregunta": "¿Cuál es el animal más grande del planeta?",
+   "opciones": {
+    "A": "Elefante africano",
+    "B": "Ballena azul",
+    "C": "Tiburón ballena",
+    "D": "Jirafa"
+   },
+   "correcta": "B",
+   "dato_curioso": "La ballena azul puede medir cerca de 30 metros de largo.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 2,
+   "pregunta": "¿Cuál es la montaña más alta sobre el nivel del mar?",
+   "opciones": {
+    "A": "K2",
+    "B": "Aconcagua",
+    "C": "Kilimanjaro",
+    "D": "Everest"
+   },
+   "correcta": "D",
+   "dato_curioso": "El Everest mide unos 8.849 metros.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 3,
+   "pregunta": "¿Cuál es el desierto más grande del mundo?",
+   "opciones": {
+    "A": "Sahara",
+    "B": "Gobi",
+    "C": "Antártida",
+    "D": "Arábigo"
+   },
+   "correcta": "C",
+   "dato_curioso": "La Antártida es un desierto porque casi no recibe precipitaciones.",
+   "timer_seg": 3
+  }
+ ],
+ "audio": {
+  "locucion_archivo": "auto"
+ }
+}

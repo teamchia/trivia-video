@@ -1,0 +1,53 @@
+{
+ "video_id": "trivia_1227_acertijos",
+ "idioma": "es",
+ "portada": {
+  "titulo": "¿Caerás en la trampa?",
+  "subtitulo": "3 acertijos rápidos",
+  "duracion_seg": 4
+ },
+ "preguntas": [
+  {
+   "numero": 1,
+   "pregunta": "Tiene agujas pero no sabe coser. ¿Qué es?",
+   "opciones": {
+    "A": "El reloj",
+    "B": "El peine",
+    "C": "La tijera",
+    "D": "El martillo"
+   },
+   "correcta": "A",
+   "dato_curioso": "Los primeros relojes mecánicos de Europa no tenían minutero.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 2,
+   "pregunta": "¿Cuántos meses del año tienen 28 días?",
+   "opciones": {
+    "A": "1",
+    "B": "2",
+    "C": "6",
+    "D": "12"
+   },
+   "correcta": "D",
+   "dato_curioso": "Todos los meses tienen al menos 28 días.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 3,
+   "pregunta": "Si en una carrera adelantas al que va segundo, ¿en qué puesto quedas?",
+   "opciones": {
+    "A": "Primero",
+    "B": "Segundo",
+    "C": "Tercero",
+    "D": "Último"
+   },
+   "correcta": "B",
+   "dato_curioso": "Ocupas su lugar: el que va primero sigue delante de ti.",
+   "timer_seg": 3
+  }
+ ],
+ "audio": {
+  "locucion_archivo": "auto"
+ }
+}

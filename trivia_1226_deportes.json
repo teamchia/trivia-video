@@ -1,0 +1,53 @@
+{
+ "video_id": "trivia_1226_deportes",
+ "idioma": "es",
+ "portada": {
+  "titulo": "¿Fan del deporte y los juegos?",
+  "subtitulo": "Deportes y videojuegos",
+  "duracion_seg": 4
+ },
+ "preguntas": [
+  {
+   "numero": 1,
+   "pregunta": "¿Cuántos jugadores de un equipo de fútbol empiezan en la cancha?",
+   "opciones": {
+    "A": "9",
+    "B": "10",
+    "C": "11",
+    "D": "12"
+   },
+   "correcta": "C",
+   "dato_curioso": "Con menos de 7 jugadores, un equipo no puede seguir el partido.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 2,
+   "pregunta": "¿Cómo se llama el hermano de Mario?",
+   "opciones": {
+    "A": "Luigi",
+    "B": "Wario",
+    "C": "Toad",
+    "D": "Yoshi"
+   },
+   "correcta": "A",
+   "dato_curioso": "Luigi debutó en 1983, en el juego Mario Bros.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 3,
+   "pregunta": "¿Qué país ganó el primer Mundial de fútbol, en 1930?",
+   "opciones": {
+    "A": "Brasil",
+    "B": "Argentina",
+    "C": "Italia",
+    "D": "Uruguay"
+   },
+   "correcta": "D",
+   "dato_curioso": "Uruguay venció 4 a 2 a Argentina en la final de Montevideo.",
+   "timer_seg": 3
+  }
+ ],
+ "audio": {
+  "locucion_archivo": "auto"
+ }
+}

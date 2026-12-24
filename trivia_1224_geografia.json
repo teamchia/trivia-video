@@ -1,0 +1,53 @@
+{
+ "video_id": "trivia_1224_geografia",
+ "idioma": "es",
+ "portada": {
+  "titulo": "¡Solo el 1% acierta las 3!",
+  "subtitulo": "Reto de Geografía",
+  "duracion_seg": 4
+ },
+ "preguntas": [
+  {
+   "numero": 1,
+   "pregunta": "¿Cuál es la capital de Japón?",
+   "opciones": {
+    "A": "Kioto",
+    "B": "Tokio",
+    "C": "Osaka",
+    "D": "Nagoya"
+   },
+   "correcta": "B",
+   "dato_curioso": "El área metropolitana de Tokio supera los 30 millones de habitantes.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 2,
+   "pregunta": "¿Qué país tiene una bandera que no es rectangular ni cuadrada?",
+   "opciones": {
+    "A": "Suiza",
+    "B": "Bután",
+    "C": "Nepal",
+    "D": "Catar"
+   },
+   "correcta": "C",
+   "dato_curioso": "La bandera de Nepal está formada por dos triángulos superpuestos.",
+   "timer_seg": 3
+  },
+  {
+   "numero": 3,
+   "pregunta": "¿Cuál es la capital de Australia?",
+   "opciones": {
+    "A": "Canberra",
+    "B": "Sídney",
+    "C": "Melbourne",
+    "D": "Perth"
+   },
+   "correcta": "A",
+   "dato_curioso": "Canberra se creó como solución a la rivalidad entre Sídney y Melbourne.",
+   "timer_seg": 3
+  }
+ ],
+ "audio": {
+  "locucion_archivo": "auto"
+ }
+}
