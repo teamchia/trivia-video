@@ -2,13 +2,18 @@ name: Generar video
 on:
   workflow_dispatch:
     inputs:
-      cortes:
-        description: "Opcional: segundo (ya acelerado) donde empieza cada respuesta. Ej: 3.2,3.5,3"
+      voz:
+        description: Voz
+        type: choice
+        default: es-VE-SebastianNeural
+        options: [es-VE-SebastianNeural, es-VE-PaolaNeural, es-MX-JorgeNeural, es-MX-DaliaNeural]
+      solo:
+        description: "Opcional: un solo video (ej: trivia_004). Vacío = todos"
         required: false
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,98 +21,42 @@ jobs:
           node-version: 22
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q edge-tts==7.4.2
           unzip -q trivia-video.zip
-      - name: Preparar audios a 1.2 y calcular tiempos
+          cd trivia && npm install
+      - name: Crear voces y videos
         shell: python
         env:
-          CORTES: ${{ inputs.cortes }}
+          VOZ: ${{ inputs.voz }}
+          SOLO: ${{ inputs.solo }}
         run: |
-          import array, json, math, os, subprocess, wave
+          import array, glob, json, math, os, pathlib, subprocess, time, wave
           HZ, FPS = 44100, 30
+          CUADRO = HZ // FPS
           recorte = "silenceremove=start_periods=1:start_threshold=-45dB"
 
-          def cargar(parte):
-              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"public/voz/trivia_003_{parte}.mp3",
-                  "-af", f"atempo=1.2,{recorte},areverse,{recorte},areverse",
+          def leer(origen, extra=()):
+              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", origen,
+                  "-af", f"{recorte},areverse,{recorte},areverse", *extra,
                   "-ac", "1", "-ar", str(HZ), "-c:a", "pcm_s16le", "/tmp/a.wav"], check=True)
               with wave.open("/tmp/a.wav") as w:
                   return array.array("h", w.readframes(w.getnframes()))
 
-          def pausa_mas_larga(a):
-              paso, mejor, ini = HZ // 50, (0, 0), None
-              for i in range(0, len(a), paso):
-                  if max(map(abs, a[i:i + paso])) < 600:
-                      ini = i if ini is None else ini
-                  else:
-                      if ini and i - ini > mejor[1] - mejor[0]:
-                          mejor = (ini, i)
-                      ini = None
-              return mejor
-
-          def silencio(n):
-              return array.array("h", [0]) * max(0, n)
-
-          d = json.load(open("trivia/data/trivia_003.json", encoding="utf-8"))
-          cortes = [float(x) for x in os.environ.get("CORTES", "").split(",") if x.strip()]
-          muestras_cuadro = HZ // FPS
-          pista, limites, cuadro = array.array("h"), [], 0
-
-          def agregar(audio):
-              global cuadro
-              n = math.ceil(len(audio) / muestras_cuadro)
-              pista.extend(audio + silencio(n * muestras_cuadro - len(audio)))
-              limites.append([cuadro / FPS, (cuadro + n) / FPS])
-              cuadro += n
-
-          intro = cargar("intro")
-          agregar(intro + silencio(max(int(HZ * 0.3), 2 * HZ - len(intro))))
-          d["portada"]["duracion_seg"] = limites[0][1]
-
-          for i, p in enumerate(d["preguntas"]):
-              a = cargar(f"p{i + 1}")
-              if cortes:
-                  fin_preg = resp = int(cortes[i] * HZ)
-              else:
-                  fin_preg, resp = pausa_mas_larga(a)
-                  if resp - fin_preg < HZ * 0.3:
-                      raise SystemExit(f"p{i + 1}: no hay una pausa antes de la respuesta. Usa la casilla 'cortes'.")
-              print(f"p{i + 1}: la respuesta empieza en el segundo {resp / HZ:.2f} del audio acelerado")
-              despues = a[resp:] + silencio(int(HZ * 0.4))
-              despues += silencio(2 * HZ - len(despues))
-              p["revelar_seg"] = math.ceil(len(despues) / muestras_cuadro) / FPS
-              despues += silencio(int(p["revelar_seg"] * HZ) - len(despues))
-              antes = a[:fin_preg]
-              antes = antes[:len(antes) // muestras_cuadro * muestras_cuadro]
-              agregar(antes + silencio(p["timer_seg"] * HZ) + despues)
-
-          d["audio"]["segmentos_seg"] = dict(zip(["portada", "p1", "p2", "p3"], limites))
-          d["audio"]["locucion_archivo"] = "voz_final.wav"
-          with wave.open("trivia/public/voz_final.wav", "wb") as w:
-              w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
-              w.writeframes(pista.tobytes())
-          json.dump(d, open("trivia/data/auto.json", "w", encoding="utf-8"), ensure_ascii=False)
-          print(f"Duración total: {cuadro / FPS:.1f} s")
-
-          # La plantilla limitaba la portada a 8 s y la revelación a 10 s.
-          ruta = "trivia/src/utils/validarTrivia.ts"
-          t = open(ruta, encoding="utf-8").read()
-          t = t.replace("2, 8);", "2, 60);").replace("2, 10);", "2, 60);")
-          open(ruta, "w", encoding="utf-8").write(t)
-      - name: Agregar efectos de sonido
-        shell: python
-        run: |
-          import array, glob, json, subprocess, wave
-          HZ = 44100
+          def hablar(texto):
+              for intento in range(4):
+                  r = subprocess.run(["edge-tts", "--voice", os.environ["VOZ"], "--rate=+20%",
+                      f"--text={texto}", "--write-media", "/tmp/voz.mp3"])
+                  if r.returncode == 0:
+                      return leer("/tmp/voz.mp3")
+                  time.sleep(5 * (intento + 1))
+              raise RuntimeError("El servicio de voz no respondió")
 
           def efecto(nombre, volumen, maximo):
               rutas = [r for r in glob.glob(f"**/{nombre}", recursive=True) if not r.startswith("trivia/")]
               if not rutas:
-                  raise SystemExit(f"No encontré {nombre} en el repositorio")
-              subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", rutas[0],
-                  "-af", "silenceremove=start_periods=1:start_threshold=-45dB", "-t", str(maximo),
-                  "-ac", "1", "-ar", str(HZ), "-c:a", "pcm_s16le", "/tmp/e.wav"], check=True)
-              with wave.open("/tmp/e.wav") as w:
-                  a = array.array("h", w.readframes(w.getnframes()))
+                  print(f"::warning::No encontré {nombre}")
+                  return []
+              a = leer(rutas[0], ("-t", str(maximo)))
               k = volumen * 32767 / max(1, max(map(abs, a), default=1))
               return [v * k for v in a]
 
@@ -115,34 +64,80 @@ jobs:
           acierto = efecto("correct.mp3", 0.4, 2)
           woosh = efecto("woosh.mp3", 0.45, 1.2)
 
-          with wave.open("trivia/public/voz_final.wav") as w:
-              pista = array.array("h", w.readframes(w.getnframes()))
+          def silencio(n):
+              return array.array("h", [0]) * max(0, n)
 
-          def mezclar(sonido, segundo):
-              inicio = int(segundo * HZ)
-              for i, v in enumerate(sonido[:max(0, len(pista) - inicio)]):
-                  pista[inicio + i] = max(-32768, min(32767, int(pista[inicio + i] + v)))
+          def cuadros(a):
+              return math.ceil(len(a) / CUADRO)
 
-          d = json.load(open("trivia/data/auto.json", encoding="utf-8"))
-          for i, p in enumerate(d["preguntas"]):
-              inicio, fin = d["audio"]["segmentos_seg"][f"p{i + 1}"]
-              revelar = fin - p["revelar_seg"]
-              mezclar(woosh, inicio)
-              for s in range(p["timer_seg"]):
-                  mezclar(tick, revelar - p["timer_seg"] + s)
-              mezclar(acierto, revelar)
+          def rellenar(a):
+              return a + silencio(cuadros(a) * CUADRO - len(a))
 
-          with wave.open("trivia/public/voz_final.wav", "wb") as w:
-              w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
-              w.writeframes(pista.tobytes())
-          print("Efectos agregados")
-      - name: Generar video
-        run: |
-          cd trivia
-          npm install
-          node scripts/preparar.mjs auto.json
-          npx remotion render src/index.ts Trivia out/video.mp4 --props=./data/_render.json
+          def crear(archivo, nombre):
+              d = json.load(open(archivo, encoding="utf-8"))
+              pista, limites, efectos, total = array.array("h"), [], [], 0
+
+              def agregar(a):
+                  nonlocal total
+                  pista.extend(a)
+                  limites.append([total / FPS, (total + cuadros(a)) / FPS])
+                  total += cuadros(a)
+
+              po = d["portada"]
+              intro = hablar(po.get("voz") or f"{po['titulo']} {po['subtitulo']}.")
+              agregar(rellenar(intro + silencio(max(int(HZ * 0.3), 2 * HZ - len(intro)))))
+              po["duracion_seg"] = limites[0][1]
+
+              for i, p in enumerate(d["preguntas"]):
+                  antes = rellenar(hablar(p.get("voz_pregunta") or p["pregunta"]))
+                  texto = p.get("voz_respuesta") or f"¡{p['opciones'][p['correcta']]}! {p['dato_curioso']}"
+                  if i == 2 and not p.get("voz_respuesta"):
+                      texto += " ¿Cuántas acertaste? Escríbelo en los comentarios."
+                  despues = hablar(texto) + silencio(int(HZ * 0.4))
+                  despues = rellenar(despues + silencio(2 * HZ - len(despues)))
+                  p["revelar_seg"] = cuadros(despues) / FPS
+                  inicio = total / FPS
+                  revelar = inicio + cuadros(antes) / FPS + p["timer_seg"]
+                  efectos.append((woosh, inicio))
+                  efectos += [(tick, revelar - p["timer_seg"] + s) for s in range(p["timer_seg"])]
+                  efectos.append((acierto, revelar))
+                  agregar(antes + silencio(p["timer_seg"] * HZ) + despues)
+
+              for sonido, segundo in efectos:
+                  ini = int(segundo * HZ)
+                  for j, v in enumerate(sonido[:max(0, len(pista) - ini)]):
+                      pista[ini + j] = max(-32768, min(32767, int(pista[ini + j] + v)))
+
+              with wave.open(f"trivia/public/{nombre}.wav", "wb") as w:
+                  w.setnchannels(1); w.setsampwidth(2); w.setframerate(HZ)
+                  w.writeframes(pista.tobytes())
+              d["audio"] = {"locucion_archivo": f"{nombre}.wav",
+                            "segmentos_seg": dict(zip(["portada", "p1", "p2", "p3"], limites))}
+              props = pathlib.Path(f"trivia/data/{nombre}.json")
+              props.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+              subprocess.run(["npx", "remotion", "render", "src/index.ts", "Trivia",
+                  f"out/{nombre}.mp4", f"--props=./data/{nombre}.json"], cwd="trivia", check=True)
+
+          ruta = pathlib.Path("trivia/src/utils/validarTrivia.ts")
+          ruta.write_text(ruta.read_text(encoding="utf-8").replace("2, 8);", "2, 60);")
+                          .replace("2, 10);", "2, 60);"), encoding="utf-8")
+
+          solo = os.environ.get("SOLO", "").strip().removesuffix(".json")
+          archivos = [a for a in sorted(glob.glob("trivia_*.json") + glob.glob("videos/*.json"))
+                      if not solo or pathlib.Path(a).stem == solo]
+          if not archivos:
+              raise SystemExit("No hay archivos trivia_*.json en el repositorio")
+          fallos = []
+          for a in archivos:
+              try:
+                  crear(a, pathlib.Path(a).stem)
+              except Exception as e:
+                  print(f"::error::{a}: {e}")
+                  fallos.append(a)
+          if fallos:
+              raise SystemExit(f"Fallaron: {', '.join(fallos)}")
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: video-trivia
-          path: trivia/out/video.mp4
+          name: videos-trivia
+          path: trivia/out/*.mp4
