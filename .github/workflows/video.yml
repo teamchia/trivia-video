@@ -141,3 +141,15 @@ jobs:
         with:
           name: videos-trivia
           path: trivia/out/*.mp4
+      - name: Publicar en videos-publicos
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ secrets.VIDEOS_TOKEN }}
+        run: |
+          shopt -s nullglob
+          videos=(trivia/out/*.mp4)
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Falta el secreto VIDEOS_TOKEN; descarga los videos desde Artifacts"
+          elif [ ${#videos[@]} -gt 0 ]; then
+            gh release upload v1 "${videos[@]}" --clobber -R teamchia/videos-publicos
+          fi
