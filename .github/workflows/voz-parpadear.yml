@@ -1,0 +1,34 @@
+name: Voz parpadear
+on:
+  push:
+    branches: [voz-parpadear]
+    paths: [voz_lineas.json, .github/workflows/voz-parpadear.yml]
+permissions:
+  contents: write
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q edge-tts==7.4.2
+      - shell: python
+        run: |
+          import json, os, subprocess, time
+          os.makedirs("voz", exist_ok=True)
+          for i, linea in enumerate(json.load(open("voz_lineas.json", encoding="utf-8"))):
+              for j, texto in enumerate(linea.split("|")):
+                  if not texto: continue
+                  for intento in range(4):
+                      r = subprocess.run(["edge-tts", "--voice", "es-VE-SebastianNeural", "--rate=+10%",
+                          f"--text={texto}", "--write-media", f"voz/{i:02d}_{j}.mp3"])
+                      if r.returncode == 0: break
+                      time.sleep(5 * (intento + 1))
+                  else:
+                      raise SystemExit("El servicio de voz no respondió")
+      - run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git add voz
+          git commit -m "Audios de la narración"
+          git push
